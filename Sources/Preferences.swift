@@ -647,6 +647,40 @@ struct Preferences: View {
                       isOn: $state.config.rightClickOverview)
         }
 
+        SettingsSection(title: L("菜单栏"),
+                        footer: state.config.foldMenuBar ? MenuBarFold.settingsHint : nil) {
+            switchRow(L("折叠其他菜单栏图标"), badge: ("chevron.left.2", [.gray, Color(red: 0.48, green: 0.48, blue: 0.54)]),
+                      isOn: $state.config.foldMenuBar)
+            if state.config.foldMenuBar {
+                cardDivider
+                switchRow(L("菜单栏自动收起"), badge: ("timer", [.orange, .pink]),
+                          isOn: $state.config.menuBarFold.autoCollapse)
+                if state.config.menuBarFold.autoCollapse {
+                    cardDivider
+                    timeRow(L("收起延时"), badge: ("clock", [.orange, .pink]),
+                            value: $state.config.menuBarFold.delay, presets: [5, 10, 15, 30, 60])
+                }
+                cardDivider
+                switchRow(L("始终隐藏区"), badge: ("eye.slash", [.indigo, .blue]),
+                          subtitle: L("按住 ⌥ 点击折叠按钮，可隐藏或显示分隔线及最左侧的始终隐藏区。"),
+                          isOn: $state.config.menuBarFold.alwaysHidden)
+                cardDivider
+                switchRow(L("悬停菜单栏时展开"), badge: ("cursorarrow.rays", [.indigo, .blue]),
+                          isOn: $state.config.menuBarFold.expandOnHover)
+                cardDivider
+                switchRow(L("展开时使用完整菜单栏"), badge: ("arrow.left.and.right", [.teal, .blue]),
+                          isOn: $state.config.menuBarFold.fullMenuBar)
+                cardDivider
+                switchRow(L("启动时打开设置"), badge: ("gearshape", [.gray, .blue]),
+                          isOn: $state.config.menuBarFold.showSettingsOnLaunch)
+                cardDivider
+                SettingsRow(badge: ("keyboard", [.gray, .blue]), title: L("折叠快捷键"),
+                            subtitle: state.foldShortcutUnavailable ? L("该快捷键无法注册，请换一个组合。") : nil) {
+                    FoldShortcutRecorder(shortcut: $state.config.menuBarFold.shortcut)
+                }
+            }
+        }
+
         SettingsSection(title: L("状态提示")) {
             switchRow(L("显示状态提示"), badge: ("sparkles", [.orange, Color(red: 0.96, green: 0.52, blue: 0.1)]),
                       subtitle: L("接入电源、切换音频设备、调节音量或网络变化时在原图标内短暂动态提示"), isOn: $state.config.moments)

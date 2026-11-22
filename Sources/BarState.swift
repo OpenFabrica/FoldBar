@@ -120,6 +120,22 @@ struct Appearance: Codable, Equatable {
     var batteryPercent = Percentage.hidden
 }
 
+struct FoldShortcut: Codable, Equatable {
+    var keyCode: UInt16
+    var modifiers: UInt
+}
+
+struct MenuBarFoldOptions: Codable, Equatable {
+    var autoCollapse = false
+    var delay = 5.0
+    var alwaysHidden = false
+    var hideSeparators = false
+    var fullMenuBar = false
+    var expandOnHover = false
+    var showSettingsOnLaunch = false
+    var shortcut: FoldShortcut?
+}
+
 struct Configuration: Codable {
     static let rowOrder: [Metric] = [.battery, .wifi, .bluetooth, .volume, .display, .network, .memory, .cpu, .disk]
     var assignment: Assignment
@@ -133,6 +149,8 @@ struct Configuration: Codable {
     var moments = true
     var hover = HoverMode.expand
     var alwaysExpanded = false
+    var foldMenuBar = false
+    var menuBarFold = MenuBarFoldOptions()
     var hoverDelay = 0.15
     var closeDelay = 5.0
     var flip = false
@@ -159,6 +177,8 @@ struct Configuration: Codable {
         moments = try c.decodeIfPresent(Bool.self, forKey: .moments) ?? true
         hover = try c.decodeIfPresent(HoverMode.self, forKey: .hover) ?? .expand
         alwaysExpanded = try c.decodeIfPresent(Bool.self, forKey: .alwaysExpanded) ?? false
+        foldMenuBar = try c.decodeIfPresent(Bool.self, forKey: .foldMenuBar) ?? false
+        menuBarFold = try c.decodeIfPresent(MenuBarFoldOptions.self, forKey: .menuBarFold) ?? MenuBarFoldOptions()
         hoverDelay = try c.decodeIfPresent(Double.self, forKey: .hoverDelay) ?? 0.15
         closeDelay = try c.decodeIfPresent(Double.self, forKey: .closeDelay) ?? 5.0
         flip = try c.decodeIfPresent(Bool.self, forKey: .flip) ?? false
@@ -174,6 +194,7 @@ final class BarState: ObservableObject {
     @Published var selected: Metric?
     @Published var readings: [Metric: Reading] = [:]
     @Published var previewMoment: Moment?
+    @Published var foldShortcutUnavailable = false
     @Published var config: Configuration {
         didSet {
             L10n.language = config.language

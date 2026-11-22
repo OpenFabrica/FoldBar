@@ -15,11 +15,18 @@ mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 /usr/bin/ditto Resources "$app/Contents/Resources"
 /usr/bin/ditto Sources "$stage/Sources"
+/usr/bin/ditto Native "$stage/Native"
 icon=$(/usr/bin/plutil -extract CFBundleIconFile raw -o - "$app/Contents/Info.plist")
 test -s "$app/Contents/Resources/$icon"
 
+sdk=$(xcrun --sdk macosx --show-sdk-path)
 for arch in arm64 x86_64; do
-    xcrun swiftc -module-name FoldBar -O -whole-module-optimization -warnings-as-errors -target "$arch-apple-macos14.0" "$stage"/Sources/*.swift -o "$stage/FoldBar-$arch"
+    target="$arch-apple-macos14.0"
+    bridge="$stage/MenuBarVisibility-$arch.o"
+    xcrun clang -target "$target" -isysroot "$sdk" -fobjc-arc -Wall -Wextra -Werror \
+        -c "$stage/Native/MenuBarVisibility.m" -o "$bridge"
+    xcrun swiftc -module-name FoldBar -O -whole-module-optimization -warnings-as-errors -target "$target" \
+        -import-objc-header "$stage/Native/MenuBarVisibility.h" "$stage"/Sources/*.swift "$bridge" -o "$stage/FoldBar-$arch"
 done
 xcrun lipo -create "$stage/FoldBar-arm64" "$stage/FoldBar-x86_64" -output "$executable"
 /usr/bin/codesign --force --sign - --options runtime "$app"

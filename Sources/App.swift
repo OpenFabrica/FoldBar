@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let samplingQueue = DispatchQueue(label: "local.foldbar.metrics", qos: .utility)
     private var sampling = false
     private lazy var item = NSStatusBar.system.statusItem(withLength: 28)
+    private lazy var menuBarFold = MenuBarFold(indicator: item, state: state) { [weak self] in self?.showSettings() }
     private var expansionRequested = false
     private var hoverRegion = HoverRegion()
     private var lastInside: TimeInterval = 0
@@ -69,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     self.samplingQueue.async { [monitor = self.monitor] in monitor.invalidateCache() }
                     self.sample()
                 }
+                self.menuBarFold.update()
                 self.updateHover()
                 self.render()
             }
@@ -83,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.strip.pulseMoment()
             }
         }.store(in: &subscriptions)
+        menuBarFold.update(startup: true)
         render()
         sample()
         let hover = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in self?.updateHover() }
@@ -91,15 +94,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hoverTimer = hover
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.sample() }
         timer?.tolerance = 0.3
-        if !state.defaults.bool(forKey: "shownWelcome") {
+        if state.config.foldMenuBar && state.config.menuBarFold.showSettingsOnLaunch {
+            DispatchQueue.main.async { self.showSettings() }
+        } else if !state.defaults.bool(forKey: "shownWelcome") {
             state.defaults.set(true, forKey: "shownWelcome")
             DispatchQueue.main.async { self.showWelcome() }
         }
     }
 
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        menuBarFold.screenLayoutChanged()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        menuBarFold.removeItems()
+    }
+
     private func updateHover() {
-        guard let button = item.button, let window = button.window else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        menuBarFold.tick(now: now, settingsVisible: settingsWindow?.isVisible == true || guide?.isVisible == true)
+        guard let button = item.button, let window = button.window else { return }
         let here = NSEvent.mouseLocation
         let bounds = window.convertToScreen(button.convert(button.bounds, to: nil))
         let inside = bounds.contains(here) && item.isVisible
