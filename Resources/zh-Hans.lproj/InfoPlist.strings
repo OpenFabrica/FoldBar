@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "折栏";
+"CFBundleName" = "折栏";
+"NSBluetoothAlwaysUsageDescription" = "读取配对设备、连接状态和电量，并按你的选择连接或断开设备。";
+"NSLocationUsageDescription" = "点击读取 Wi-Fi 名称时使用定位权限，以列出附近网络。";
+"NSLocationWhenInUseUsageDescription" = "点击读取 Wi-Fi 名称时使用定位权限，以列出附近网络。";

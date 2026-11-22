@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "FoldBar";
+"CFBundleName" = "FoldBar";
+"NSBluetoothAlwaysUsageDescription" = "ペアリング済みの Bluetooth デバイス、接続状態、バッテリー残量を取得し、操作に応じて接続・解除を行います。";
+"NSLocationUsageDescription" = "現在接続中の Wi-Fi 名と周辺のネットワーク一覧を表示するために位置情報権限を使用します。";
+"NSLocationWhenInUseUsageDescription" = "現在接続中の Wi-Fi 名と周辺のネットワーク一覧を表示するために位置情報権限を使用します。";

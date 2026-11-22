@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "FoldBar";
+"CFBundleName" = "FoldBar";
+"NSBluetoothAlwaysUsageDescription" = "Read paired Bluetooth devices, connection status, and battery levels, and connect or disconnect devices at your request.";
+"NSLocationUsageDescription" = "Used to display the current Wi-Fi network name and scan nearby networks.";
+"NSLocationWhenInUseUsageDescription" = "Used to display the current Wi-Fi network name and scan nearby networks.";

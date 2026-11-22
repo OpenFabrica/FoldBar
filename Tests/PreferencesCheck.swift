@@ -1,0 +1,47 @@
+import Foundation
+
+@main
+struct PreferencesCheck {
+    static func main() {
+        let name = "FoldBarTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(["unknown", "disk", "disk", "volume", "cpu"], forKey: "slots")
+        let state = BarState(defaults: defaults)
+        precondition(state.config.rows.count == 9 && Set(state.config.rows).count == 9)
+        precondition(state.config.assignment == Assignment(ring: .disk, center: .volume, bar: .network))
+        state.config.assignment[.bar] = .display
+        precondition(state.config.assignment.bar == .network)
+        precondition(Set(Metric.allCases.filter(Slot.center.accepts)) == [.bluetooth, .cpu, .memory, .disk, .volume, .wifi, .battery])
+        state.config.assignment[.ring] = .cpu
+        state.config.hover = .overview
+        state.config.hidden = [.volume]
+        state.moveRow(.network, before: .disk)
+        state.saveProfile(" 测试方案 ")
+        let restored = BarState(defaults: defaults)
+        precondition(restored.config.profiles.last?.name == "测试方案")
+        precondition(restored.config.profiles.last?.assignment.ring == .cpu)
+        precondition(restored.config.rows[0] == .network && restored.config.hidden == [.volume])
+        precondition(restored.config.hover == .overview)
+
+        let battery = Reading(value: "21%", detail: "", level: 0.21, events: MetricEvents(pluggedIn: false))
+        var low = Reading(value: "20%", detail: "", level: 0.2, events: battery.events)
+        precondition(Moments.change(from: [:], to: [.battery: battery]) == nil)
+        precondition(Moments.change(from: [.battery: battery], to: [.battery: low])?.symbol == "battery.25")
+        low.events.pluggedIn = true
+        precondition(Moments.change(from: [.battery: battery], to: [.battery: low])?.symbol == "powerplug")
+        precondition(Moments.change(from: [.battery: low], to: [.battery: low]) == nil)
+
+        state.config.language = .en
+        precondition(Metric.battery.title == "Battery" && Slot.ring.title == "Ring" && HoverMode.expand.title == "Expand into Icons")
+        state.config.language = .zhHant
+        precondition(Metric.memory.title == "記憶體" && Slot.ring.title == "外環")
+        state.config.language = .ja
+        precondition(Metric.battery.title == "バッテリー" && Slot.center.title == "センター")
+        state.config.language = .zhHans
+        precondition(Metric.battery.title == "电池" && Slot.bar.title == "底条")
+        let restoredLang = BarState(defaults: defaults)
+        precondition(restoredLang.config.language == .zhHans)
+        print("三槽约束、旧设置迁移、方案恢复、行序、事件提示与多语言切换通过")
+    }
+}
