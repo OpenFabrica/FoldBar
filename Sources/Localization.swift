@@ -384,6 +384,7 @@ enum L10n {
         "音量 68%": ("Volume 68%", "音量 68%", "音量 68%"),
 
         // Wi-Fi Panel
+        "连接状态未知": ("Connection Status Unknown", "連線狀態未知", "接続状態不明"),
         "未连接网络": ("Not connected", "未連線網路", "未接続"),
         "点击右侧开关开启": ("Turn on Wi-Fi to browse networks", "點擊右側開關開啟", "右のスイッチで Wi-Fi をオン"),
         "刷新无线网络": ("Refresh Wi-Fi Networks", "重新整理無線網路", "Wi-Fi ネットワークを更新"),

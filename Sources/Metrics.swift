@@ -99,6 +99,21 @@ struct RollingMinute {
     }
 }
 
+/// 读取无线链路状态，无需访问受位置权限保护的网络名称。
+struct WiFiStatus: Equatable {
+    let powered: Bool
+    let connected: Bool?
+
+    init(_ interface: CWInterface) {
+        powered = interface.powerOn()
+        guard powered else { connected = false; return }
+        guard let name = interface.interfaceName else { connected = nil; return }
+        let key = "State:/Network/Interface/\(name)/Link" as CFString
+        let state = SCDynamicStoreCopyValue(nil, key) as? [String: Any]
+        connected = state?[kSCPropNetLinkActive as String] as? Bool
+    }
+}
+
 /// 系统网络路径只说明该接口能否路由；计费属性也不足以单独识别手机热点。
 private final class WiFiPathObserver {
     struct State {
@@ -300,12 +315,11 @@ final class Monitor {
     }
 
     private func wifi(_ interface: CWInterface?, route: ActiveRoute?) -> Reading {
-        guard let interface, let name = interface.interfaceName else { return unavailable(L("未检测到无线网卡")) }
+        guard let interface, interface.interfaceName != nil else { return unavailable(L("未检测到无线网卡")) }
         let suffix = route?.type == L("以太网") ? L(" · 正使用以太网") : ""
-        guard interface.powerOn() else { return Reading(value: L("关闭"), detail: L("Wi-Fi 已关闭") + suffix, level: 0) }
-        let key = "State:/Network/Interface/\(name)/Link" as CFString
-        guard let state = SCDynamicStoreCopyValue(nil, key) as? [String: Any],
-              let active = state[kSCPropNetLinkActive as String] as? Bool else { return unavailable(L("Wi-Fi 已开启 · 连接状态未知")) }
+        let status = WiFiStatus(interface)
+        guard status.powered else { return Reading(value: L("关闭"), detail: L("Wi-Fi 已关闭") + suffix, level: 0) }
+        guard let active = status.connected else { return unavailable(L("Wi-Fi 已开启 · 连接状态未知")) }
         guard active else { return Reading(value: L("未连接"), detail: L("Wi-Fi 已开启") + suffix, level: 0, events: MetricEvents(connected: false)) }
         let signal = interface.rssiValue()
         let ssid = interface.ssid()

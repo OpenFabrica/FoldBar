@@ -11,7 +11,7 @@ app="$stage/FoldBar.app"
 executable="$app/Contents/MacOS/FoldBar"
 
 mkdir -p "$app/Contents/MacOS"
-/usr/bin/plutil -lint Info.plist >/dev/null
+/usr/bin/plutil -lint Info.plist FoldBar.entitlements >/dev/null
 cp Info.plist "$app/Contents/"
 /usr/bin/ditto Resources "$app/Contents/Resources"
 /usr/bin/ditto Sources "$stage/Sources"
@@ -29,12 +29,15 @@ for arch in arm64 x86_64; do
         -import-objc-header "$stage/Native/MenuBarVisibility.h" "$stage"/Sources/*.swift "$bridge" -o "$stage/FoldBar-$arch"
 done
 xcrun lipo -create "$stage/FoldBar-arm64" "$stage/FoldBar-x86_64" -output "$executable"
-/usr/bin/codesign --force --sign - --options runtime "$app"
+/usr/bin/codesign --force --sign - --options runtime --entitlements FoldBar.entitlements "$app"
 /usr/bin/codesign --verify --all-architectures --strict "$app"
 for arch in arm64 x86_64; do
     xcrun lipo -verify_arch "$arch" "$executable"
     signature=$(/usr/bin/codesign --display --arch "$arch" --verbose=4 "$app" 2>&1)
     [[ "$signature" == *"runtime)"* ]]
+    location=$(/usr/bin/codesign --display --arch "$arch" --entitlements - --xml "$app" 2>/dev/null |
+        /usr/bin/plutil -extract 'com\.apple\.security\.personal-information\.location' raw -expect bool -o - -)
+    [[ "$location" == true ]]
 done
 
 if [[ -e "$destination" || -L "$destination" ]]; then

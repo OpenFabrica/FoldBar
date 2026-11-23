@@ -55,7 +55,7 @@ private struct WiFiLink: Equatable {
 
 private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var authorization: CLAuthorizationStatus
-    @Published private(set) var powered: Bool?
+    @Published private(set) var status: WiFiStatus?
     @Published private(set) var current: WiFiLink?
     @Published private(set) var networks: [NearbyNetwork] = []
     @Published private(set) var savedNames: [String] = []
@@ -84,6 +84,7 @@ private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerD
 
     func requestAccess() {
         if authorization == .notDetermined {
+            NSApp.activate()
             location.requestWhenInUseAuthorization()
         } else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
             NSWorkspace.shared.open(url)
@@ -115,16 +116,16 @@ private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerD
         let canReadNames = authorized
         queue.async {
             let interface = CWWiFiClient.shared().interface()
-            let power = interface?.powerOn()
-            let link = canReadNames ? WiFiLink.read(interface) : nil
+            let status = interface.map(WiFiStatus.init)
+            let link = canReadNames && status?.connected == true ? WiFiLink.read(interface) : nil
             DispatchQueue.main.async {
                 self.checkingLink = false
                 guard self.visible, !self.busy, self.authorized == canReadNames else { return }
-                let enabled = power == true && self.powered != true
-                if self.powered != power { self.powered = power }
+                let enabled = status?.powered == true && self.status?.powered != true
+                if self.status != status { self.status = status }
                 if self.current != link { self.current = link }
                 if enabled { self.refresh() }
-                if power != true {
+                if status?.powered != true {
                     self.networks = []
                     self.savedNames = []
                     self.hasScanned = false
@@ -173,11 +174,11 @@ private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerD
                     } catch { if problem == nil { problem = error.localizedDescription } }
                 }
             }
-            let power = interface?.powerOn()
-            let link = canReadNames ? WiFiLink.read(interface) : nil
+            let status = interface.map(WiFiStatus.init)
+            let link = canReadNames && status?.connected == true ? WiFiLink.read(interface) : nil
             let result = (rows, saved, problem)
             DispatchQueue.main.async {
-                self.powered = power
+                self.status = status
                 self.busy = false
                 guard self.authorized == canReadNames else {
                     if self.visible { self.refresh() }
@@ -187,7 +188,7 @@ private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerD
                 self.networks = result.0
                 self.savedNames = result.1
                 self.message = result.2
-                self.hasScanned = canReadNames && power == true && result.2 == nil
+                self.hasScanned = canReadNames && status?.powered == true && result.2 == nil
             }
         }
     }
@@ -204,7 +205,8 @@ struct WiFiPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let power = model.powered {
+            if let status = model.status {
+                let power = status.powered
                 HStack(spacing: 10) {
                     Circle()
                         .fill(power ? Color.accentColor : Color.primary.opacity(0.1))
@@ -218,7 +220,7 @@ struct WiFiPanel: View {
                         Text(power ? (model.current?.name ?? L("Wi-Fi 已开启")) : L("Wi-Fi 已关闭"))
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
-                        Text(power ? (model.current != nil ? L("已连接") : L("未连接网络")) : L("点击右侧开关开启"))
+                        Text(connectionSubtitle(for: status))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                     }
@@ -300,6 +302,12 @@ struct WiFiPanel: View {
             model.disappear()
             clearCredentials()
         }
+    }
+
+    private func connectionSubtitle(for status: WiFiStatus) -> String {
+        guard status.powered else { return L("点击右侧开关开启") }
+        guard let connected = status.connected else { return L("连接状态未知") }
+        return connected ? L("已连接") : L("未连接网络")
     }
 
     @ViewBuilder private func group(_ title: String, rows: [NearbyNetwork]) -> some View {
