@@ -195,7 +195,7 @@ private final class WiFiNetworks: NSObject, ObservableObject, CLLocationManagerD
 }
 
 struct WiFiPanel: View {
-    var allowSwitching: Bool = true
+    @Binding var allowSwitching: Bool
     @StateObject private var model = WiFiNetworks()
     @State private var joining: String?
     @State private var password = ""
@@ -220,9 +220,11 @@ struct WiFiPanel: View {
                         Text(power ? (model.current?.name ?? L("Wi-Fi 已开启")) : L("Wi-Fi 已关闭"))
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
-                        Text(connectionSubtitle(for: status))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                        if power || allowSwitching {
+                            Text(connectionSubtitle(for: status))
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer()
                     if model.busy { ProgressView().controlSize(.small) }
@@ -242,6 +244,11 @@ struct WiFiPanel: View {
                 }
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+
+                if !allowSwitching {
+                    Button(L("启用 Wi-Fi 与蓝牙切换")) { allowSwitching = true }
+                        .controlSize(.small)
+                }
 
                 if power {
                     if !model.authorized {
@@ -292,6 +299,9 @@ struct WiFiPanel: View {
         }
         .disabled(model.busy)
         .onAppear(perform: model.appear)
+        .onChange(of: allowSwitching) { _, enabled in
+            if !enabled { clearCredentials() }
+        }
         .task {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
@@ -321,40 +331,30 @@ struct WiFiPanel: View {
                 VStack(spacing: 2) {
                     ForEach(rows) { row in
                         let isCurrent = selectedID == row.id
+                        let canJoin = allowSwitching && !isCurrent && row.security != .unknown
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 9) {
-                                Circle()
-                                    .fill(isCurrent ? Color.accentColor : Color.primary.opacity(0.09))
-                                    .frame(width: 24, height: 24)
-                                    .overlay {
-                                        Image(systemName: "wifi")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(isCurrent ? .white : .primary)
-                                    }
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(row.name)
-                                        .font(.system(size: 12.5, weight: isCurrent ? .semibold : .regular))
-                                        .lineLimit(1)
-                                    Text("\(row.securityName) · \(row.network.rssiValue) dBm")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.secondary)
+                            if canJoin {
+                                Button {
+                                    clearCredentials()
+                                    if row.needsPassword { joining = row.id }
+                                    else { model.join(row, user: "", password: "") }
+                                } label: {
+                                    rowLabel(row, isCurrent: false, canJoin: true)
+                                        .contentShape(Rectangle())
                                 }
-                                Spacer()
-                                if isCurrent {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(Color.accentColor)
-                                        .accessibilityLabel(L("当前网络"))
-                                } else if allowSwitching && row.security != .unknown {
-                                    Button(L("加入")) {
-                                        clearCredentials()
-                                        if row.needsPassword { joining = row.id }
-                                        else { model.join(row, user: "", password: "") }
-                                    }
-                                    .controlSize(.small)
+                                .buttonStyle(.plain)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(hoveredID == row.id && !model.busy ? Color.primary.opacity(0.07) : .clear)
                                 }
+                                .onHover { inside in
+                                    if inside { hoveredID = row.id }
+                                    else if hoveredID == row.id { hoveredID = nil }
+                                }
+                            } else {
+                                rowLabel(row, isCurrent: isCurrent, canJoin: false)
                             }
-                            if allowSwitching && joining == row.id {
+                            if canJoin && joining == row.id {
                                 VStack(alignment: .leading, spacing: 6) {
                                     if row.enterprise { TextField(L("账户"), text: $username).textFieldStyle(.roundedBorder) }
                                     SecureField(L("网络密码"), text: $password).textFieldStyle(.roundedBorder)
@@ -369,19 +369,10 @@ struct WiFiPanel: View {
                                         Button(L("取消"), action: clearCredentials).controlSize(.small)
                                     }
                                 }
-                                .padding(.leading, 33)
-                                .padding(.top, 2)
+                                .padding(.leading, 41)
+                                .padding(.trailing, 8)
+                                .padding(.bottom, 6)
                             }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(hoveredID == row.id ? Color.primary.opacity(0.07) : .clear)
-                        )
-                        .onHover { inside in
-                            if inside { hoveredID = row.id }
-                            else if hoveredID == row.id { hoveredID = nil }
                         }
                     }
                 }
@@ -389,6 +380,41 @@ struct WiFiPanel: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
             }
         }
+    }
+
+    private func rowLabel(_ row: NearbyNetwork, isCurrent: Bool, canJoin: Bool) -> some View {
+        HStack(spacing: 9) {
+            Circle()
+                .fill(isCurrent ? Color.accentColor : Color.primary.opacity(0.09))
+                .frame(width: 24, height: 24)
+                .overlay {
+                    Image(systemName: "wifi")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(isCurrent ? .white : .primary)
+                }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.name)
+                    .font(.system(size: 12.5, weight: isCurrent ? .semibold : .regular))
+                    .lineLimit(1)
+                Text("\(row.securityName) · \(row.network.rssiValue) dBm")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            .layoutPriority(1)
+            Spacer(minLength: 0)
+            if isCurrent {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(L("当前网络"))
+            } else if canJoin {
+                Text(L("加入"))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
     }
 
     private func clearCredentials() {

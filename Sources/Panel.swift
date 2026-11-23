@@ -351,7 +351,7 @@ struct Panel: View {
 
     @ViewBuilder private func detail(_ metric: Metric) -> some View {
         switch metric {
-        case .wifi: WiFiPanel(allowSwitching: state.config.allowSwitching)
+        case .wifi: WiFiPanel(allowSwitching: $state.config.allowSwitching)
         case .bluetooth: BluetoothPanel(allowSwitching: state.config.allowSwitching)
         case .volume: SoundPanel()
         case .display: DisplayPanel()

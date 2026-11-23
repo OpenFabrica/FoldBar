@@ -394,6 +394,7 @@ enum L10n {
         "未连接网络": ("Not connected", "未連線網路", "未接続"),
         "点击右侧开关开启": ("Turn on Wi-Fi to browse networks", "點擊右側開關開啟", "右のスイッチで Wi-Fi をオン"),
         "刷新无线网络": ("Refresh Wi-Fi Networks", "重新整理無線網路", "Wi-Fi ネットワークを更新"),
+        "启用 Wi-Fi 与蓝牙切换": ("Enable Wi-Fi and Bluetooth Switching", "啟用 Wi-Fi 與藍牙切換", "Wi-Fi と Bluetooth の切り替えを有効にする"),
         "macOS 需要位置权限才能显示 Wi-Fi 名称及附近网络。": ("macOS requires Location access to show Wi-Fi names and nearby networks.", "macOS 需要位置權限才能顯示 Wi-Fi 名稱及附近網路。", "Wi-Fi 名と周辺ネットワークの表示には macOS の位置情報権限が必要です。"),
         "允许位置访问": ("Allow Location Access", "允許位置存取", "位置情報アクセスを許可"),
         "位置隐私设置": ("Location Privacy Settings", "位置隱私設定", "位置情報のプライバシー設定"),
