@@ -53,6 +53,10 @@ struct MetricDetails: View {
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
 
+                if metric == .battery {
+                    BatteryEnergyPanel(lowPower: reading.events.lowPower)
+                }
+
                 // Facts Card
                 if !reading.facts.isEmpty {
                     VStack(spacing: 0) {

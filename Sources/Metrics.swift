@@ -285,8 +285,7 @@ final class Monitor {
             let low = ProcessInfo.processInfo.isLowPowerModeEnabled
             let fraction = min(1, max(0, Double(current) / Double(maximum)))
             let summary = charging ? L("正在充电") : (plugged ? (full ? L("已充满") : L("已接入电源")) : L("电池供电"))
-            var facts = [MetricFact(label: L("电源来源"), text: plugged ? L("电源适配器") : L("内置电池")),
-                         .init(label: L("低电量模式"), text: low ? L("已开启") : L("已关闭"))]
+            var facts = [MetricFact(label: L("电源来源"), text: plugged ? L("电源适配器") : L("内置电池"))]
             if charging || !plugged {
                 let minutes = info[charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int
                 let time = minutes.flatMap { $0 >= 0 ? Lf("%d 小时 %d 分", $0 / 60, $0 % 60) : nil }
