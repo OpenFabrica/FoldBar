@@ -317,6 +317,8 @@ enum L10n {
         "高能耗": ("High Power", "高耗電", "高出力"),
         "使用电池": ("On Battery", "使用電池", "バッテリー使用時"),
         "使用电源适配器": ("On Power Adapter", "使用電源轉接器", "電源アダプタ使用時"),
+        "启用免密切换…": ("Enable Password-Free Switching…", "啟用免密切換…", "パスワードなしの切り替えを有効にする…"),
+        "启用后，此账户下的应用可免密调整能耗模式。待应用：%@ · %@。": ("Once enabled, apps under this account can change Energy Mode without a password. Pending change: %@ · %@.", "啟用後，此帳戶下的 App 可免密調整電力模式。待套用：%@ · %@。", "有効にすると、このアカウントのアプリはパスワードなしでエネルギーモードを変更できます。適用する変更：%@ · %@。"),
         "无法更改能耗模式，可在系统电池设置中调整。": ("Couldn’t change Energy Mode. You can change it in Battery settings.", "無法變更電力模式，可在系統電池設定中調整。", "エネルギーモードを変更できませんでした。システムのバッテリー設定で変更できます。"),
         "已开启": ("On", "已開啟", "オン"),
         "已关闭": ("Off", "已關閉", "オフ"),

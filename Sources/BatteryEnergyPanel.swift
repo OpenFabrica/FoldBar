@@ -7,22 +7,53 @@ private final class BatteryEnergyControls: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var failed = false
 
+    @Published private(set) var pending: (mode: BatteryEnergyMode, source: BatteryPowerSource)?
+    private var selectionRevision = 0
+
     func refresh() async {
         guard !busy else { return }
+        let revision = selectionRevision
         let profiles = await Task.detached(priority: .utility) { BatteryEnergySettings.read() }.value
-        guard !Task.isCancelled, !busy, let profiles else { return }
+        guard !Task.isCancelled, revision == selectionRevision, !busy, let profiles else { return }
         self.profiles = profiles
     }
 
     func select(_ mode: BatteryEnergyMode, for source: BatteryPowerSource) {
         guard !busy, profiles.first(where: { $0.source == source })?.mode != mode else { return }
+        apply(mode, for: source, enableFirst: false)
+    }
+
+    func enableAndApply() {
+        guard !busy, let pending else { return }
+        apply(pending.mode, for: pending.source, enableFirst: true)
+    }
+
+    private func apply(_ mode: BatteryEnergyMode, for source: BatteryPowerSource, enableFirst: Bool) {
+        selectionRevision += 1
         busy = true
         failed = false
+        pending = nil
         Task {
-            let result = await Task.detached(priority: .userInitiated) { BatteryEnergySettings.set(mode, for: source) }.value
-            if let result { profiles = result }
-            failed = result == nil
-            busy = false
+            defer { busy = false }
+            if enableFirst {
+                let setup = await Task.detached(priority: .userInitiated) {
+                    BatteryEnergySettings.enablePasswordlessSwitching()
+                }.value
+                switch setup {
+                case .enabled: break
+                case .cancelled: return
+                case .failed: failed = true; return
+                }
+            }
+            let result = await Task.detached(priority: .userInitiated) {
+                BatteryEnergySettings.set(mode, for: source)
+            }.value
+            switch result {
+            case .applied(let updated): profiles = updated
+            case .needsSetup:
+                if enableFirst { failed = true } else { pending = (mode, source) }
+            case .failed: failed = true
+            }
         }
     }
 }
@@ -58,6 +89,12 @@ struct BatteryEnergyPanel: View {
                             .disabled(controls.busy)
                         }
                         .font(.system(size: 12.5))
+                    }
+                    if let pending = controls.pending {
+                        Text(L10n.format("启用后，此账户下的应用可免密调整能耗模式。待应用：%@ · %@。",
+                                         pending.source.title, pending.mode.title))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(L("启用免密切换…")) { controls.enableAndApply() }
                     }
                     if controls.failed {
                         Text(L("无法更改能耗模式，可在系统电池设置中调整。"))

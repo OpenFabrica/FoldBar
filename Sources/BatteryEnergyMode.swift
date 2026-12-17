@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum BatteryEnergyMode: Int, CaseIterable {
@@ -76,37 +77,99 @@ enum BatteryEnergySettings {
         }
     }
 
-    /// 只写入所选供电方式。返回系统读回的配置、取消时的原配置，或读写失败时的 nil。
-    static func set(_ mode: BatteryEnergyMode, for source: BatteryPowerSource) -> [Profile]? {
-        guard let before = read(), let profile = before.first(where: { $0.source == source }),
-              profile.available.contains(mode) else { return nil }
-        guard profile.mode != mode else { return before }
-        let script = """
-        try
-            do shell script "/usr/bin/pmset \(source.pmsetFlag) \(profile.key.rawValue) \(mode.rawValue)" with administrator privileges
-            return "applied"
-        on error number -128
-            return "cancelled"
-        end try
+    enum Change: Equatable {
+        case applied([Profile])
+        case needsSetup
+        case failed
+    }
+
+    /// 普通选择只尝试非交互写入。返回系统读回的值，或说明是否需要用户启用权限。
+    static func set(_ mode: BatteryEnergyMode, for source: BatteryPowerSource,
+                    readProfiles: () -> [Profile]? = read,
+                    write: ([String]) -> ChangeStatus = writeMode) -> Change {
+        guard let before = readProfiles(), let profile = before.first(where: { $0.source == source }),
+              profile.available.contains(mode) else { return .failed }
+        guard profile.mode != mode else { return .applied(before) }
+        switch write([source.pmsetFlag, profile.key.rawValue, String(mode.rawValue)]) {
+        case .needsSetup: return .needsSetup
+        case .failed: return .failed
+        case .success:
+            guard let after = readProfiles(), after.contains(where: { $0.source == source && $0.mode == mode })
+            else { return .failed }
+            return .applied(after)
+        }
+    }
+
+    enum ChangeStatus { case success, needsSetup, failed }
+
+    private static func writeMode(_ arguments: [String]) -> ChangeStatus {
+        guard let result = execute("/usr/bin/sudo", ["-n", "--", "/usr/bin/pmset"] + arguments) else { return .failed }
+        if result.status == 0 { return .success }
+        return result.output.contains("sudo: a password is required") ? .needsSetup : .failed
+    }
+
+    /// 每一行只允许一个完整参数组合。数值 UID 将规则绑定到发起设置的本机用户。
+    static func sudoPolicy(for profiles: [Profile], uid: uid_t) -> String {
+        profiles.flatMap { profile in
+            profile.available.map { mode in
+                "#\(uid) ALL=(root) NOPASSWD: /usr/bin/pmset \(profile.source.pmsetFlag) \(profile.key.rawValue) \(mode.rawValue)"
+            }
+        }.joined(separator: "\n") + "\n"
+    }
+
+    enum Setup { case enabled, cancelled, failed }
+
+    /// 仅在用户点击启用时安装规则。临时文件放在 root 管理的目录，验过语法再原子替换。
+    static func enablePasswordlessSwitching() -> Setup {
+        let uid = getuid()
+        guard uid != 0, let profiles = read(), !profiles.isEmpty else { return .failed }
+        let policy = sudoPolicy(for: profiles, uid: uid)
+        let installation = """
+        set -eu
+        cd /private/etc/sudoers.d
+        tmp=$(/usr/bin/mktemp .foldbar-energy.XXXXXXXX)
+        trap '/bin/rm -f "$tmp"' EXIT
+        /bin/cat > "$tmp" <<'FOLDBAR_RULES'
+        \(policy)FOLDBAR_RULES
+        /usr/sbin/chown root:wheel "$tmp"
+        /bin/chmod 0440 "$tmp"
+        /usr/sbin/visudo -cf "$tmp" >/dev/null
+        /bin/mv -f "$tmp" foldbar-energy-\(uid)
         """
-        guard let result = run("/usr/bin/osascript", ["-e", script]) else { return nil }
-        if result == "cancelled\n" { return read() }
-        guard let after = read(), after.contains(where: { $0.source == source && $0.mode == mode }) else { return nil }
-        return after
+        let script = """
+        on run argv
+            try
+                do shell script (item 1 of argv) with administrator privileges
+                return "enabled"
+            on error number -128
+                return "cancelled"
+            end try
+        end run
+        """
+        switch run("/usr/bin/osascript", ["-e", script, installation]) {
+        case "enabled\n": return .enabled
+        case "cancelled\n": return .cancelled
+        default: return .failed
+        }
     }
 
     private static func run(_ path: String, _ arguments: [String]) -> String? {
+        guard let result = execute(path, arguments), result.status == 0 else { return nil }
+        return result.output
+    }
+
+    private static func execute(_ path: String, _ arguments: [String]) -> (status: Int32, output: String)? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
-        if path == "/usr/bin/pmset" { process.environment = ["LC_ALL": "C"] }
+        process.environment = ["LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
         let output = Pipe()
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardError = output
         do { try process.run() } catch { return nil }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(data: data, encoding: .utf8)
+        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 }
