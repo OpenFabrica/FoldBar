@@ -37,7 +37,7 @@
 
 ## 构建
 
-在项目根目录执行以下命令。需要支持 Swift 6 的 Xcode 命令行工具。产物支持 Apple Silicon 和 Intel，最低部署版本 macOS 14。脚本构建完成并通过签名校验后替换输出，使用本地 ad-hoc 签名及 Hardened Runtime。
+在项目根目录执行以下命令。需要支持 Swift 6 的 Xcode 命令行工具。产物支持 Apple Silicon 和 Intel，最低部署版本 macOS 14。脚本构建完成并通过签名校验后替换输出。钥匙串里有 Developer ID Application 证书时用它签名，否则使用 ad-hoc 签名，并开启 Hardened Runtime。`FOLDBAR_TIMESTAMP=1 ./scripts/release.sh` 会提交公证并装订票据。发布版启动后向 GitHub 检查更新，只接受团队标识与 bundle id 都匹配的包。
 
 ```sh
 ./scripts/build.sh

@@ -4,6 +4,7 @@ import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let state = BarState()
+    let updater = AppUpdate()
     private let strip = StatusStrip()
     private let popover = NSPopover()
     private lazy var overflow = OverflowStrip()
@@ -88,6 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         menuBarFold.update(startup: true)
         render()
         sample()
+        UpdateInstall.removePrevious()
+        updater.prompt = { [weak self] version in self?.offerUpdate(version) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            self?.updater.check(interactive: false)
+        }
         let hover = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in self?.updateHover() }
         hover.tolerance = 0.02
         RunLoop.main.add(hover, forMode: .common)
@@ -297,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func showSettings() {
         if popover.isShown { popover.performClose(nil) }
         if settingsWindow == nil {
-            let w = window(L("折栏设置"), content: Preferences(state: state))
+            let w = window(L("折栏设置"), content: Preferences(state: state, updater: updater))
             w.setContentSize(NSSize(width: 720, height: 580))
             w.center()
             settingsWindow = w
@@ -306,6 +312,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         sample()
+    }
+
+    private func offerUpdate(_ version: String) {
+        guard settingsWindow?.isVisible != true else { return }
+        let alert = NSAlert()
+        alert.messageText = Lf("发现新版本 %@", version)
+        alert.informativeText = L("下载已校验。重新打开折栏后会换成这个版本。")
+        alert.addButton(withTitle: L("重新打开"))
+        alert.addButton(withTitle: L("稍后"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            updater.installAvailable()
+        } else {
+            updater.skip()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

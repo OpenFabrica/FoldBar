@@ -24,7 +24,7 @@ General settings: launch, language, hover, and how the icon expands.
 
 - macOS 14 or later
 - Xcode command-line tools with Swift 6
-- Universal binary (Apple Silicon and Intel), ad-hoc signed, with the Hardened Runtime
+- Universal binary (Apple Silicon and Intel), Hardened Runtime. A Developer ID certificate is used when the build machine has one; otherwise the build is ad-hoc signed
 
 ## Build
 
@@ -36,6 +36,14 @@ open build/FoldBar.app
 ```
 
 The script compiles, signs, and verifies the app before replacing `build/FoldBar.app`. An interrupted build does not leave a partial bundle.
+
+```sh
+FOLDBAR_TIMESTAMP=1 ./scripts/release.sh
+```
+
+`scripts/release.sh` requires a Developer ID Application identity and a `notarytool` keychain profile (`FOLDBAR_NOTARY_PROFILE`, default `aster-notary`). It submits the zip, staples the ticket, and writes `build/FoldBar-<version>.zip`.
+
+A Developer ID build checks GitHub for a newer `FoldBar-<version>.zip`, verifies the team and bundle identifier, then replaces itself. Ad-hoc builds do not. The first time you update, move the app out of a quarantined download (into `/Applications`) so macOS is not running a translocated copy.
 
 On macOS 27 and later, folding other menu bar icons requires FoldBar in `/Applications`, plus Accessibility permission the first time you use it.
 

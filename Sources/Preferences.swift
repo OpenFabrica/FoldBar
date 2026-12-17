@@ -28,6 +28,7 @@ private enum SettingsPage: String, CaseIterable {
 
 struct Preferences: View {
     @ObservedObject var state: BarState
+    @ObservedObject var updater: AppUpdate
     @AppStorage("settingsPage") private var page = SettingsPage.indicator
     @State private var profileName = ""
     @State private var profileSymbol = "star.fill"
@@ -616,6 +617,15 @@ struct Preferences: View {
             }
         }
 
+        SettingsSection(title: L("更新"), footer: updateFooter) {
+            SettingsRow(badge: ("arrow.down.circle", [.blue, Color(red: 0.0, green: 0.44, blue: 0.96)]),
+                        title: Lf("版本 %@", updater.version)) {
+                Button(updateButtonTitle) { updater.installAvailable() }
+                    .buttonStyle(SubtlePillButtonStyle())
+                    .disabled(updateBusy)
+            }
+        }
+
         SettingsSection(title: L("悬停"), footer: hoverFooterText) {
             menuRow(L("悬停在折栏图标上时"), badge: ("cursorarrow.rays", [.indigo, Color(red: 0.34, green: 0.34, blue: 0.95)]),
                     selection: $state.config.hover, options: HoverMode.allCases, format: { $0.title })
@@ -748,6 +758,33 @@ struct Preferences: View {
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation { Toggle(title, isOn: isOn) }
+    }
+
+    private var updateBusy: Bool {
+        switch updater.phase {
+        case .checking, .downloading: true
+        default: false
+        }
+    }
+
+    private var updateButtonTitle: String {
+        switch updater.phase {
+        case .checking: L("正在检查更新…")
+        case .downloading: L("正在下载更新…")
+        case .ready: L("重新打开")
+        case .available: L("下载并重新打开")
+        case .failed: L("重试")
+        case .idle, .current: L("检查更新")
+        }
+    }
+
+    private var updateFooter: String {
+        switch updater.phase {
+        case .current: L("已是最新版本")
+        case .available(let version), .ready(let version): Lf("发现新版本 %@", version)
+        case .failed(let message): message
+        case .idle, .checking, .downloading: L("发布版会自动检查 GitHub 上的新版本，并在校验签名后替换。")
+        }
     }
 
     private var hoverFooterText: String {
